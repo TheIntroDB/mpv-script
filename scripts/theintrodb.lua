@@ -631,13 +631,13 @@ local function fmt_seg_label(seg)
     return string.format("%s %s→%s", seg.kind, s, e)
 end
 
+local tidb_osd = mp.create_osd_overlay("ass-events")
+
 local function build_overlay()
-    if not tidb.ui_visible then
-        mp.set_osd_ass(0, 0, "")
-        return
-    end
-    if #tidb.segments == 0 then
-        mp.set_osd_ass(0, 0, "")
+    if not tidb.ui_visible or #tidb.segments == 0 then
+        tidb.buttons = {}
+        tidb_osd.data = ""
+        tidb_osd:remove()
         return
     end
     local sw, sh = mp.get_osd_size()
@@ -655,27 +655,35 @@ local function build_overlay()
         total = total + widths[i] + gap
     end
     total = total - gap
-    local x0 = (sw - total) / 2
+    local x0 = math.floor((sw - total) / 2)
     local y0 = sh - 50
+    local y_top = y0 - bheight
     tidb.buttons = {}
     local ass = {}
-    ass[#ass + 1] = "[Script Info]\nScriptType: v4.00+\nPlayResX: " .. sw .. "\nPlayResY: " .. sh .. "\n"
     local cx = x0
     for i, seg in ipairs(tidb.segments) do
         local w = widths[i]
+        local x1 = cx + w
         local color = button_style(seg.kind)
         ass[#ass + 1] = string.format(
-            "{\\an2\\pos(%d,%d)\\bord0\\shad0\\blur1\\1c%s\\3c%s\\alpha&H50&}",
-            math.floor(cx + w / 2), math.floor(y0), color, color)
-        ass[#ass + 1] = string.format("{\\r}{\\an2\\pos(%d,%d)\\bord0.6\\shad0\\1c&H000000&\\alpha&H00&}%s{\\r}",
-            math.floor(cx + w / 2), math.floor(y0), labels[i])
+            "{\\pos(0,0)\\an7\\bord0\\shad0\\1c%s\\1a&H30&\\p1}m %d %d l %d %d l %d %d l %d %d{\\p0}",
+            color, math.floor(cx), y_top, math.floor(x1), y_top, math.floor(x1), y0, math.floor(cx), y0
+        )
+        ass[#ass + 1] = string.format(
+            "{\\pos(%d,%d)\\an5\\bord0.6\\shad0\\fs%d\\1c&H000000&\\alpha&H00&}%s",
+            math.floor(cx + w / 2), math.floor(y_top + bheight / 2), math.floor(bheight * 0.65), labels[i]
+        )
         tidb.buttons[#tidb.buttons + 1] = {
             kind = seg.kind, start = seg.start, fin = seg["end"],
-            x0 = cx, x1 = cx + w, y0 = y0 - bheight, y1 = y0 + bheight,
+            x0 = cx, x1 = x1, y0 = y_top, y1 = y0,
         }
-        cx = cx + w + gap
+        cx = x1 + gap
     end
-    mp.set_osd_ass(0, 0, table.concat(ass, "\n"))
+    tidb_osd.res_x = sw
+    tidb_osd.res_y = sh
+    tidb_osd.z = 2000
+    tidb_osd.data = table.concat(ass, "\n")
+    tidb_osd:update()
 end
 
 update_overlay = function()
@@ -703,7 +711,8 @@ show_overlay = function()
         if tidb.ui_visible then
             tidb.ui_visible = false
             remove_mouse_bindings()
-            mp.set_osd_ass(0, 0, "")
+            tidb_osd.data = ""
+            tidb_osd:remove()
         end
     end)
 end
@@ -713,7 +722,8 @@ hide_overlay = function()
     remove_mouse_bindings()
     if tidb.hide_timer then tidb.hide_timer:kill() end
     tidb.hide_timer = nil
-    mp.set_osd_ass(0, 0, "")
+    tidb_osd.data = ""
+    tidb_osd:remove()
 end
 
 local function toggle_overlay()
@@ -735,14 +745,18 @@ local function button_at(x, y)
 end
 
 local function on_mouse_move(e)
-    if e and e.x then tidb.mouse_pos = { x = e.x, y = e.y } end
+    local mx, my = mp.get_mouse_pos()
+    if e and e.x then mx, my = e.x, e.y end
+    if mx and my then tidb.mouse_pos = { x = mx, y = my } end
     if button_at(tidb.mouse_pos.x, tidb.mouse_pos.y) then
         show_overlay()
     end
 end
 
 on_mouse_left_click = function(e)
-    local b = button_at(e.x or tidb.mouse_pos.x, e.y or tidb.mouse_pos.y)
+    local mx, my = mp.get_mouse_pos()
+    if e and e.x then mx, my = e.x, e.y end
+    local b = button_at(mx or tidb.mouse_pos.x, my or tidb.mouse_pos.y)
     if b then
         -- build a fake seg
         local seg = { kind = b.kind, start = b.start, ["end"] = b.fin }

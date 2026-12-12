@@ -142,7 +142,18 @@ mp = {
   commandv = function() end,
   osd_message = function(msg) osd[#osd + 1] = msg end,
   set_osd_ass = function() end,
+  create_osd_overlay = function()
+    return {
+      data = "",
+      res_x = 0,
+      res_y = 0,
+      z = 0,
+      update = function() end,
+      remove = function() end,
+    }
+  end,
   get_osd_size = function() return 1280, 720 end,
+  get_mouse_pos = function() return 0, 0 end,
   add_key_binding = function() end,
   remove_key_binding = function() end,
   register_event = function(name, fn) events[name] = fn end,

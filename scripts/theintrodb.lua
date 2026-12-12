@@ -748,7 +748,10 @@ local function on_mouse_move(e)
     local mx, my = mp.get_mouse_pos()
     if e and e.x then mx, my = e.x, e.y end
     if mx and my then tidb.mouse_pos = { x = mx, y = my } end
-    if button_at(tidb.mouse_pos.x, tidb.mouse_pos.y) then
+    if #tidb.segments == 0 then return end
+    local _, sh = mp.get_osd_size()
+    if button_at(tidb.mouse_pos.x, tidb.mouse_pos.y)
+        or (#tidb.buttons == 0 and sh and tidb.mouse_pos.y and tidb.mouse_pos.y >= sh - 90) then
         show_overlay()
     end
 end
